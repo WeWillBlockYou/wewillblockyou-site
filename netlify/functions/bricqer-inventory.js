@@ -53,6 +53,11 @@ export const handler = async (event) => {
     return { statusCode: 502, headers, body: JSON.stringify({ error: 'Bricqer unexpected response shape', detail: JSON.stringify(data).substring(0, 400) }) };
   }
 
+  // Debug: return first raw item so we can see actual field names
+  if (event.queryStringParameters?.debug === '1') {
+    return { statusCode: 200, headers, body: JSON.stringify({ raw_sample: raw.slice(0, 2), count: raw.length }) };
+  }
+
   const allItems = raw.map((item) => {
     // Detect minifigures: BrickLink item_type 'M' or type containing 'minifig'
     const type = (item.item_type ?? item.type ?? '').toString().toLowerCase();
