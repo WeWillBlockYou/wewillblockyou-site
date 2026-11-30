@@ -113,24 +113,28 @@ async function fetchEbay() {
   let count = null;
   let pct   = null;
 
-  // eBay feedback profile page usually contains "Positive Feedback (last 12 months)" and "XX.X%"
-  // Also a total feedback score like "(83)" or "Feedback score: 83"
-  const pctMatch = html.match(/(\d{2,3}(?:\.\d{1,2})?)\s*%\s*[Pp]ositive/);
-  if (pctMatch) pct = pctMatch[1];
+  // eBay feedback profile page — try multiple patterns in priority order
 
-  // Total count — eBay shows "Feedback score: 83" or "83 feedback"
-  const scoreMatch = html.match(/[Ff]eedback\s+[Ss]core[^<]*?[:\s](\d+)/);
-  if (scoreMatch) count = parseInt(scoreMatch[1], 10);
+  // "Feedback score is 157" (most reliable — the actual score, not automated-only)
+  const scoreIs = html.match(/[Ff]eedback\s+score\s+is\s+(\d+)/i);
+  if (scoreIs) count = parseInt(scoreIs[1], 10);
 
-  // Fallback patterns
-  if (!pct) {
-    const altPct = html.match(/Positive Feedback[^<]*?(\d{2,3}(?:\.\d{1,2})?)\s*%/i);
-    if (altPct) pct = altPct[1];
-  }
+  // "168 feedback received" — total including automated
   if (!count) {
-    const altCount = html.match(/(\d+)\s+[Ff]eedback/);
-    if (altCount) count = parseInt(altCount[1], 10);
+    const received = html.match(/(\d+)\s+feedback\s+received/i);
+    if (received) count = parseInt(received[1], 10);
   }
+
+  // Fallback: "Feedback score: N" or "Feedback score is N"
+  if (!count) {
+    const scoreMatch = html.match(/[Ff]eedback\s+[Ss]core[^<\d]*(\d+)/);
+    if (scoreMatch) count = parseInt(scoreMatch[1], 10);
+  }
+
+  // Percentage — "100% Positive" or "Positive Feedback (last 12 months): 100%"
+  const pctMatch = html.match(/(\d{2,3}(?:\.\d{1,2})?)\s*%\s*[Pp]ositive/i)
+                ?? html.match(/[Pp]ositive\s+[Ff]eedback[^<\d]*(\d{2,3}(?:\.\d{1,2})?)\s*%/i);
+  if (pctMatch) pct = pctMatch[1];
 
   if (!count && !pct) throw new Error('eBay parse failed');
 

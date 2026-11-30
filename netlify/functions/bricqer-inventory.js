@@ -25,8 +25,8 @@ export const handler = async (event) => {
     return { statusCode: 500, headers, body: JSON.stringify({ error: 'Server misconfigured' }) };
   }
 
-  // Try the standard inventory endpoint
-  const url = `https://${BRICQER_TENANT}.bricqer.com/api/v1/inventory/?limit=${ITEMS_LIMIT}&ordering=-created_at`;
+  // Items live at /api/v1/inventory/item/ (the root returns a directory of sub-endpoints)
+  const url = `https://${BRICQER_TENANT}.bricqer.com/api/v1/inventory/item/?limit=${ITEMS_LIMIT}&ordering=-created_at`;
 
   let response;
   try {
