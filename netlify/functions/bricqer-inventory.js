@@ -7,7 +7,7 @@
  */
 
 const BRICQER_TENANT = 'wwby';
-const ITEMS_LIMIT = 24; // fetch more so we have enough of each type after splitting
+const ITEMS_LIMIT = 200; // fetch recent items ordered by -id; minifigs are mixed throughout
 
 export const handler = async (event) => {
   const headers = {
@@ -26,7 +26,8 @@ export const handler = async (event) => {
   }
 
   // Items live at /api/v1/inventory/item/ (the root returns a directory of sub-endpoints)
-  const url = `https://${BRICQER_TENANT}.bricqer.com/api/v1/inventory/item/?limit=${ITEMS_LIMIT}&ordering=-created_at`;
+  // Use ordering=-id to get most recently added items (mix of parts and minifigs)
+  const url = `https://${BRICQER_TENANT}.bricqer.com/api/v1/inventory/item/?limit=${ITEMS_LIMIT}&ordering=-id`;
 
   let response;
   try {
@@ -53,30 +54,6 @@ export const handler = async (event) => {
     return { statusCode: 502, headers, body: JSON.stringify({ error: 'Bricqer unexpected response shape', detail: JSON.stringify(data).substring(0, 400) }) };
   }
 
-  // Debug: find total count and scan later pages for minifigs
-  if (event.queryStringParameters?.debug === '1') {
-    // Check total count first
-    const countResp = await fetch(`https://${BRICQER_TENANT}.bricqer.com/api/v1/inventory/item/?limit=1`, { headers: { 'Authorization': `Api-Key ${apiKey}`, 'Accept': 'application/json' } });
-    const countData = await countResp.json();
-    const total = countData.count;
-
-    // Scan last page to find minifigs (they're probably added after parts)
-    // Try offset near end
-    const offsetTests = [];
-    for (const offset of [total - 10, Math.floor(total/2), total - 50]) {
-      if (offset < 0) continue;
-      const r = await fetch(`https://${BRICQER_TENANT}.bricqer.com/api/v1/inventory/item/?limit=5&offset=${offset}`, { headers: { 'Authorization': `Api-Key ${apiKey}`, 'Accept': 'application/json' } });
-      const j = await r.json();
-      offsetTests.push({ offset, types: j.results?.map(i => i.definition?.legoType + ':' + i.definition?.description?.slice(0,20)) });
-    }
-
-    // Also try ordering by id descending (most recent first)
-    const recentResp = await fetch(`https://${BRICQER_TENANT}.bricqer.com/api/v1/inventory/item/?limit=5&ordering=-id`, { headers: { 'Authorization': `Api-Key ${apiKey}`, 'Accept': 'application/json' } });
-    const recentData = await recentResp.json();
-    const recentTypes = recentData.results?.map(i => i.definition?.legoType + ':' + i.definition?.description?.slice(0,20));
-
-    return { statusCode: 200, headers, body: JSON.stringify({ total, offsetTests, recentTypes }) };
-  }
 
   const allItems = raw.map((item) => {
     const def = item.definition ?? {};
