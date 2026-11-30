@@ -53,31 +53,29 @@ export const handler = async (event) => {
     return { statusCode: 502, headers, body: JSON.stringify({ error: 'Bricqer unexpected response shape', detail: JSON.stringify(data).substring(0, 400) }) };
   }
 
-  // Debug: explore API shape and find minifigs
+  // Debug: find total count and scan later pages for minifigs
   if (event.queryStringParameters?.debug === '1') {
-    // Count by legoType across all fetched items
-    const typeCounts = {};
-    raw.forEach(i => { const t = i.definition?.legoType ?? 'unknown'; typeCounts[t] = (typeCounts[t]||0)+1; });
+    // Check total count first
+    const countResp = await fetch(`https://${BRICQER_TENANT}.bricqer.com/api/v1/inventory/item/?limit=1`, { headers: { 'Authorization': `Api-Key ${apiKey}`, 'Accept': 'application/json' } });
+    const countData = await countResp.json();
+    const total = countData.count;
 
-    // Try fetching with legoType filter
-    let minifigTest = null;
-    try {
-      const mUrl = `https://${BRICQER_TENANT}.bricqer.com/api/v1/inventory/item/?limit=3&legoType=M`;
-      const mr = await fetch(mUrl, { headers: { 'Authorization': `Api-Key ${apiKey}`, 'Accept': 'application/json' } });
-      const mj = await mr.json();
-      minifigTest = { status: mr.status, count: mj.count, results_len: mj.results?.length, sample: mj.results?.[0] };
-    } catch(e) { minifigTest = { error: e.message }; }
+    // Scan last page to find minifigs (they're probably added after parts)
+    // Try offset near end
+    const offsetTests = [];
+    for (const offset of [total - 10, Math.floor(total/2), total - 50]) {
+      if (offset < 0) continue;
+      const r = await fetch(`https://${BRICQER_TENANT}.bricqer.com/api/v1/inventory/item/?limit=5&offset=${offset}`, { headers: { 'Authorization': `Api-Key ${apiKey}`, 'Accept': 'application/json' } });
+      const j = await r.json();
+      offsetTests.push({ offset, types: j.results?.map(i => i.definition?.legoType + ':' + i.definition?.description?.slice(0,20)) });
+    }
 
-    // Also try definitionTypeId for minifigs (try common values)
-    let defTypeTest = null;
-    try {
-      const dUrl = `https://${BRICQER_TENANT}.bricqer.com/api/v1/inventory/item/?limit=3&definitionTypeId=52`;
-      const dr = await fetch(dUrl, { headers: { 'Authorization': `Api-Key ${apiKey}`, 'Accept': 'application/json' } });
-      const dj = await dr.json();
-      defTypeTest = { status: dr.status, count: dj.count, sample_type: dj.results?.[0]?.definition?.legoType };
-    } catch(e) { defTypeTest = { error: e.message }; }
+    // Also try ordering by id descending (most recent first)
+    const recentResp = await fetch(`https://${BRICQER_TENANT}.bricqer.com/api/v1/inventory/item/?limit=5&ordering=-id`, { headers: { 'Authorization': `Api-Key ${apiKey}`, 'Accept': 'application/json' } });
+    const recentData = await recentResp.json();
+    const recentTypes = recentData.results?.map(i => i.definition?.legoType + ':' + i.definition?.description?.slice(0,20));
 
-    return { statusCode: 200, headers, body: JSON.stringify({ total_fetched: raw.length, typeCounts, minifigTest, defTypeTest, raw_sample: raw.slice(0, 1) }) };
+    return { statusCode: 200, headers, body: JSON.stringify({ total, offsetTests, recentTypes }) };
   }
 
   const allItems = raw.map((item) => {
