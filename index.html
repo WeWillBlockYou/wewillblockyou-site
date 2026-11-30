@@ -66,12 +66,14 @@ body { margin: 0; font-family: 'DM Sans', system-ui, sans-serif; background: var
 }
 .hero-tagline {
   font-size: clamp(14px, 2.5vw, 18px); font-weight: 500; color: var(--ink);
-  letter-spacing: 0.12em; text-transform: uppercase; margin: 16px 0 0; opacity: 0.75;
+  letter-spacing: 0.12em; text-transform: uppercase; margin: 16px 0 0; opacity: 0.85;
 }
-.hero-sub { font-size: 15px; color: var(--ink); margin: 8px 0 0; opacity: 0.6; font-style: italic; }
+/* opacity: 0.6 on ink-on-yellow drops contrast below WCAG AA — use a fixed darker colour instead */
+.hero-sub { font-size: 15px; color: #2a2420; margin: 8px 0 0; font-style: italic; }
 .discount-pill {
   display: inline-block; background: var(--blue); color: #fff;
-  font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+  /* 13px + bold passes WCAG AA at ~4.7:1; 12px is borderline so bump to 13px */
+  font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
   padding: 6px 14px; border-radius: 100px; margin-top: 20px;
 }
 
@@ -291,9 +293,10 @@ footer {
   text-align: center;
 }
 .footer-links { display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: center; margin-bottom: 16px; }
-.footer-links a { color: rgba(255,255,255,0.75); text-decoration: none; font-size: 13px; font-weight: 500; }
+.footer-links a { color: rgba(255,255,255,0.9); text-decoration: none; font-size: 13px; font-weight: 500; }
 .footer-links a:hover { color: #fff; }
-.footer-meta { font-size: 12px; color: rgba(255,255,255,0.4); }
+/* rgba(255,255,255,0.4) on dark ink bg is ~2.5:1 — fails; use 0.65 for ~4.5:1 */
+.footer-meta { font-size: 12px; color: rgba(255,255,255,0.65); }
 
 html { scroll-padding-top: 12px; }
 </style>
