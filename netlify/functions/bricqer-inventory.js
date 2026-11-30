@@ -59,25 +59,21 @@ export const handler = async (event) => {
   }
 
   const allItems = raw.map((item) => {
-    // Detect minifigures: BrickLink item_type 'M' or type containing 'minifig'
-    const type = (item.item_type ?? item.type ?? '').toString().toLowerCase();
-    const isMinifig = type === 'm' || type.includes('minifig');
+    const def = item.definition ?? {};
 
-    // Build BrickLink image URL if we have a part/fig number
-    const itemNo = item.item_no ?? item.part_no ?? item.bl_item_no ?? '';
-    const imageType = isMinifig ? 'MN' : 'PN';
-    const colorId = item.color_id ?? item.bl_color_id ?? '0';
-    const blImg = itemNo
-      ? `https://img.bricklink.com/ItemImage/${imageType}/${colorId}/${itemNo}.png`
-      : '';
-    const img = item.image_url ?? item.img ?? blImg ?? '';
+    // legoType: 'P' = part, 'M' = minifig, 'S' = set, etc.
+    const legoType = (def.legoType ?? '').toUpperCase();
+    const isMinifig = legoType === 'M';
+
+    const img = def.picture ?? '';
+    const itemNo = def.legoId ?? '';
 
     return {
-      name:      item.item_name  ?? item.name   ?? (isMinifig ? 'Minifigure' : 'Part'),
-      color:     item.color_name ?? item.color   ?? '',
-      qty:       (item.quantity  ?? item.qty     ?? 0),
-      price:     'AU $' + Number(item.price ?? 0).toFixed(2),
-      condition: (item.condition ?? 'U') === 'N' ? 'New' : 'Used',
+      name:      def.description ?? (isMinifig ? 'Minifigure' : 'Part'),
+      color:     def.color?.name ?? '',
+      qty:       item.remainingQuantity ?? 0,
+      price:     'AU $' + Number(def.price ?? 0).toFixed(2),
+      condition: (def.condition ?? 'U') === 'N' ? 'New' : 'Used',
       img,
       part_no:   itemNo,
       isMinifig,
