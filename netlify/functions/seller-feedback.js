@@ -18,11 +18,11 @@
  * Any platform that fails returns its last-known fallback value.
  */
 
-// Fallback values (used if live fetch fails)
+// Fallback values (used if live fetch fails) — updated 2026-11-30
 const FALLBACK = {
-  bricklink: { count: 210, positive_pct: '98.63%', score: '98.63' },
-  brickowl:  { count: 47,  positive_pct: '97.9%',  score: '97.9'  },
-  ebay:      { count: 83,  positive_pct: '100%',   score: '100'   },
+  bricklink: { count: 352, positive_pct: '98.73%', score: '98.73' },
+  brickowl:  { count: 10,  positive_pct: '100%',   score: '100'   },
+  ebay:      { count: 157, positive_pct: '100%',   score: '100'   },
 };
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
@@ -66,31 +66,33 @@ async function fetchBrickLink() {
   };
 }
 
-/* ── BrickOwl API ─────────────────────────────────────────────────────────── */
-async function fetchBrickOwl(apiKey) {
-  // BrickOwl public store info endpoint
-  const url = `https://api.brickowl.com/v1/store/feedback?key=${encodeURIComponent(apiKey)}&username=wewillblockyou`;
+/* ── BrickOwl scrape ──────────────────────────────────────────────────────── */
+async function fetchBrickOwl() {
+  // Scrape the public store page — BrickOwl deleted all API keys on 2024-11-12
+  // The store nav shows "Hello <username> <count>" which gives total feedback count
+  // Also try the feedback listing page for a more precise count
+  const url = 'https://wewillblockyou.brickowl.com/';
   const resp = await fetch(url, {
-    headers: { 'Accept': 'application/json' },
-    signal: AbortSignal.timeout(7000),
+    headers: { 'User-Agent': UA, 'Accept-Language': 'en-AU,en;q=0.9' },
+    signal: AbortSignal.timeout(9000),
   });
   if (!resp.ok) throw new Error('BrickOwl HTTP ' + resp.status);
-  const json = await resp.json();
+  const html = await resp.text();
 
-  // BrickOwl returns { feedback_count, feedback_score, feedback_percentage, ... }
-  // or sometimes nested under data/store
-  const d = json.data ?? json.store ?? json ?? {};
-  const count = d.feedback_count ?? d.count ?? null;
-  const score = d.feedback_score ?? d.feedback_percentage ?? null;
+  // Nav contains: "Hello wewillblockyou <count>" — grab that number
+  const navMatch = html.match(/Hello\s+wewillblockyou\s+(\d+)/i);
+  const count = navMatch ? parseInt(navMatch[1], 10) : null;
 
-  if (count == null && score == null) throw new Error('BrickOwl no data');
+  // Look for a percentage score near "positive" or "feedback"
+  const pctMatch = html.match(/(\d{2,3}(?:\.\d{1,2})?)\s*%\s*[Pp]ositive/);
+  const pct = pctMatch ? pctMatch[1] : null;
 
-  const pctNum = score != null ? Math.round(parseFloat(score) * 10) / 10 : null;
+  if (count == null) throw new Error('BrickOwl parse failed');
 
   return {
-    count:        count ?? FALLBACK.brickowl.count,
-    positive_pct: pctNum != null ? pctNum + '%' : FALLBACK.brickowl.positive_pct,
-    score:        pctNum != null ? String(pctNum) : FALLBACK.brickowl.score,
+    count:        count,
+    positive_pct: pct ? pct + '%' : FALLBACK.brickowl.positive_pct,
+    score:        pct ?? FALLBACK.brickowl.score,
   };
 }
 
@@ -151,11 +153,9 @@ export const handler = async (event) => {
     return { statusCode: 204, headers, body: '' };
   }
 
-  const boKey = process.env.BRICKOWL_API_KEY;
-
   const [blResult, boResult, ebResult] = await Promise.allSettled([
     fetchBrickLink(),
-    boKey ? fetchBrickOwl(boKey) : Promise.reject(new Error('No BrickOwl key')),
+    fetchBrickOwl(),
     fetchEbay(),
   ]);
 
