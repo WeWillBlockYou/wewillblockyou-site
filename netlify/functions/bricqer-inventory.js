@@ -77,8 +77,9 @@ export const handler = async (event) => {
     };
   });
 
-  const parts   = allItems.filter(i => !i.isMinifig).slice(0, 12);
-  const minifigs = allItems.filter(i =>  i.isMinifig).slice(0, 12);
+  const inStock  = allItems.filter(i => i.qty > 0);
+  const parts    = inStock.filter(i => !i.isMinifig).slice(0, 12);
+  const minifigs = inStock.filter(i =>  i.isMinifig).slice(0, 12);
 
   return {
     statusCode: 200,
